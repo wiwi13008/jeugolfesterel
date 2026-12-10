@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1F6B3F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jeu Golf Estérel">
+<title>Jeu Golf Estérel – Trous 1 à 3</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; position: fixed; inset: 0;
+    background: #6C9440; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #17301F;
+    -webkit-user-select: none; user-select: none; touch-action: none; overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  #map { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #hud, #panel { transition: opacity 0.25s ease; }
+  body.home #hud, body.home #panel { opacity: 0; pointer-events: none; }
+
+  #hud { position: fixed; left: 6px; right: 6px; top: calc(6px + env(safe-area-inset-top)); display: flex; gap: 5px; pointer-events: none; }
+  .card { background: rgba(255,255,255,0.74); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+    border-radius: 12px; padding: 3px 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 5px; }
+  #hudHole { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hudHole b { font-size: 14px; }
+  #hudWind svg { width: 16px; height: 16px; flex-shrink: 0; }
+  #hudWind, #hudMatch { font-size: 12px; white-space: nowrap; }
+  #hudMatch { background: rgba(245,197,66,0.88); font-weight: 800; }
+
+  #panel { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.82);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-radius: 18px 18px 0 0;
+    box-shadow: 0 -3px 12px rgba(0,0,0,0.15); padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); }
+  #talk { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  #talkAvatar { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; object-fit: cover; object-position: 50% 18%; background: #E7F1DE; }
+  #bubble { flex: 1; background: rgba(223,242,230,0.92); border-radius: 12px; padding: 4px 8px; font-size: 13px; font-weight: 600; line-height: 1.25; }
+  .row { display: flex; align-items: center; gap: 6px; }
+  button { font: inherit; border: none; cursor: pointer; }
+  .small { width: 40px; height: 40px; border-radius: 11px; background: rgba(238,245,240,0.96); color: #1F6B3F; font-size: 20px; font-weight: 800; flex-shrink: 0; }
+  #club { width: 84px; text-align: center; font-weight: 800; font-size: 14px; line-height: 1.1; flex-shrink: 0; }
+  #club span { display: block; font-size: 11px; font-weight: 600; color: #4D6B57; }
+  #swing { position: relative; overflow: hidden; flex: 1; height: 44px; border-radius: 13px; background: #2E9B5B; color: #FFFFFF; font-size: 17px; font-weight: 800; }
+  #swing:disabled { background: #9BB8A6; }
+  #gaugeFill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg,#7DC255,#F5C542 75%,#E53935); opacity: 0.9; }
+  #gaugeTarget { position: absolute; top: 0; bottom: 0; width: 3px; background: #17301F; left: 80%; }
+  #swingTxt { position: relative; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
+
+  .screen { position: fixed; inset: 0; background: rgba(16,38,26,0.74); display: none; align-items: center; justify-content: center;
+    padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); z-index: 10; overflow: auto; }
+  .screen.show { display: flex; }
+  .box { background: #FFFFFF; border-radius: 22px; padding: 14px 14px 10px; width: 100%; max-width: 390px; max-height: 96vh; overflow: auto; text-align: center;
+    box-shadow: 0 10px 34px rgba(0,0,0,0.25); }
+  .brand { display: flex; align-items: center; gap: 10px; text-align: left; margin-bottom: 8px; }
+  .brand img { height: 76px; width: auto; flex-shrink: 0; }
+  .brand .kicker { display: block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.3px; color: #B8891E; margin-bottom: 3px; }
+  .box h1 { margin: 0; font-size: 21px; line-height: 1.06; color: #173B63; letter-spacing: 0.1px; }
+  .box h1 small { display: block; font-size: 12px; font-weight: 700; color: #1F6B3F; margin-top: 3px; letter-spacing: 0.2px; }
+  .captain { display: flex; align-items: center; gap: 10px; text-align: left; background: #F1F8F3; border: 1px solid #DCE9DF;
+    border-radius: 16px; padding: 8px 10px; margin: 8px 0; }
+  .captain img { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; object-position: 50% 16%; background: #E7F1DE; flex: none; }
+  .captain b { display: block; font-size: 14px; color: #173B63; line-height: 1.15; }
+  .captain span { display: block; font-size: 11px; color: #4D6B57; margin-top: 2px; line-height: 1.25; }
+  .quote { font-size: 12.5px; line-height: 1.32; color: #2B4334; margin: 7px 0 4px; text-align: left; }
+  .quote b { color: #173B63; }
+  .sign { font-size: 12px; font-style: italic; color: #6A4B12; text-align: right; margin: 2px 2px 6px; }
+  .teeLegend { font-size: 11px; color: #4D6B57; margin: 4px 0 0; }
+  #teeChoice { display: flex; gap: 7px; margin: 8px 0 2px; }
+  .teeBtn { flex: 1; display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 9px; border-radius: 14px;
+    border: 2px solid #DCE9DF; background: #F6FAF7; color: #17301F; }
+  .teeBtn.sel { border-color: #1F6B3F; background: #E8F5EC; box-shadow: 0 0 0 2px rgba(31,107,63,0.12); }
+  .teeBtn .ball { width: 20px; height: 20px; border-radius: 50%; flex: none; box-shadow: inset -2px -2px 3px rgba(0,0,0,0.2); }
+  .teeBtn .ball.red { background: #D7372F; } .teeBtn .ball.yellow { background: #F2C500; }
+  .teeBtn b { display: block; font-size: 12.5px; line-height: 1.1; }
+  .teeBtn small { display: block; font-size: 10px; color: #4D6B57; line-height: 1.15; margin-top: 2px; }
+  .big { width: 100%; height: 50px; border-radius: 16px; background: #1F6B3F; color: #FFFFFF; font-size: 17px; font-weight: 800; margin-top: 10px; }
+  .big:active { transform: scale(0.99); }
+  .training { font-size: 11px; color: #4D6B57; margin: 9px 0 0; }
+  #holeGrid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin-top: 6px; }
+  #holeGrid button { height: 40px; border-radius: 11px; background: #EEF5F0; color: #1F6B3F; font-weight: 800; font-size: 14px; border: 1px solid #DCE9DF; }
+  #holeGrid button:active { background: #DCEFE2; }
+  .credit { font-size: 8px; line-height: 1.2; color: #A7B3AB; margin: 9px 0 0; letter-spacing: 0.15px; }
+  .box h2 { margin: 0 0 6px; font-size: 22px; }
+  .box p { margin: 6px 0; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { padding: 4px 2px; border-bottom: 1px solid #E2ECE5; }
+  th { color: #4D6B57; font-weight: 700; }
+  .win { color: #1F6B3F; font-weight: 800; } .lose { color: #B3261E; font-weight: 800; }
+  #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%); background: rgba(23,48,31,0.92); color: #FFFFFF;
+    padding: 12px 18px; border-radius: 16px; font-size: 20px; font-weight: 800; display: none; z-index: 5; text-align: center; pointer-events: none; }
+</style>
+</head>
+<body class="home">
+<canvas id="map"></canvas>
+
+<div id="hud">
+  <div id="hudHole" class="card"><b id="hudTitle">Trou 1 · Par 4</b>&nbsp;<span id="hudSub">Coup 1</span></div>
+  <div id="hudWind" class="card">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#3B82C4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path id="windArrow" d="M12 20V4M6 10l6-6 6 6"/></svg>
+    <span><b id="windSpeed">--</b> <span id="windLabel"></span></span>
+  </div>
+  <div id="hudMatch" class="card"><span id="matchTxt">Égalité</span></div>
+</div>
+
+<div id="toast"></div>
+
+<div id="panel">
+  <div id="talk">
+    <img id="talkAvatar" src="data/pucci_tete.png" width="36" height="36" alt="Ton professeur de golf">
+    <div id="bubble">Bonjour ! Moi, c'est Roger Pucci, ton professeur de golf. Je t'accompagne sur les trois premiers trous. À toi de jouer !</div>
+  </div>
+  <div class="row" style="margin-bottom:6px">
+    <button class="small" id="clubPrev" aria-label="Club précédent">‹</button>
+    <div id="club">Fer 7<span>92 m</span></div>
+    <button class="small" id="clubNext" aria-label="Club suivant">›</button>
+    <span style="flex:1"></span>
+    <button class="small" id="aimLeft" aria-label="Viser à gauche">⟲</button>
+    <button class="small" id="aimRight" aria-label="Viser à droite">⟳</button>
+  </div>
+  <button id="swing" style="width:100%"><span id="gaugeFill"></span><span id="gaugeTarget"></span><span id="swingTxt">FRAPPE !</span></button>
+</div>
+
+<!-- Accueil -->
+<div class="screen show" id="startScreen">
+  <div class="box">
+    <div class="brand">
+      <img src="data/logo.png" alt="Logo du Golf de l'Estérel">
+      <div>
+        <span class="kicker">Golf de l'Estérel · Saint-Raphaël</span>
+        <h1>Joue avec ton professeur de golf<small>Trous 1 à 3 · pour les enfants</small></h1>
+      </div>
+    </div>
+
+    <div class="captain">
+      <img src="data/pucci_tete.png" alt="Ton professeur de golf">
+      <div>
+        <b>Ton professeur de golf</b>
+        <span>Il te guide sur les trois premiers trous, te conseille le bon club et t'encourage à chaque coup.</span>
+      </div>
+    </div>
+
+    <p class="quote">Ton professeur connaît parfaitement le parcours. Écoute ses conseils et essaie de faire mieux que lui !</p>
+    <p class="quote" style="margin-top:2px">Vise, choisis ton club, puis appuie sur <b>FRAPPE !</b> Deux fois : la première pour lancer la jauge, la seconde pour frapper.</p>
+
+    <div id="teeChoice"></div>
+
+    <button class="big" id="startBtn">Jouer les 3 trous</button>
+    <p class="training">Ou choisis un trou :</p>
+    <div id="holeGrid"></div>
+    <p class="credit">Jeu offert par le Golf de l'Estérel · Saint-Raphaël</p>
+  </div>
+</div>
+
+<!-- Fin de trou -->
+<div class="screen" id="endScreen">
+  <div class="box">
+    <h2 id="endTitle">Trou terminé</h2>
+    <img id="bravoGif" alt="Bravo !" style="display:none;width:100%;max-width:180px;margin:0 auto;border-radius:12px">
+    <p id="endText"></p>
+    <table id="scoreTable"></table>
+    <button class="big" id="nextBtn">Trou suivant</button>
+    <button class="big" id="menuBtn" style="background:#EEF5F0;color:#1F6B3F;margin-top:8px">Menu</button>
+    <p class="credit">Jeu offert par le Golf de l'Estérel · Saint-Raphaël</p>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="game.js"></script>
+<script src="pwa-install.js"></script>
+</body>
+</html>
